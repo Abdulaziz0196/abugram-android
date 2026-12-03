@@ -197,7 +197,7 @@ public class AbugramAccess {
         }, 5000);
     }
 
-    static String request(String method, String address, String json) throws Exception {
+    public static String request(String method, String address, String json) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
         try {
             c.setRequestMethod(method);

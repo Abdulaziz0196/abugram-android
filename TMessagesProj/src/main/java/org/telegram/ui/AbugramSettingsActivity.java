@@ -28,6 +28,72 @@ public class AbugramSettingsActivity extends UniversalFragment {
     private static final int ID_CONFIRM_CALLS = 11;
     private static final int ID_SPLASH = 20;
     private static final int ID_SPLASH_SOUND = 21;
+    private static final int ID_SUBSCRIBE = 30;
+
+    /** the last /pay/quote answer; null until it arrives (the screen shows nothing loud meanwhile) */
+    private static org.json.JSONObject quote;
+    private boolean quoteLoading;
+
+    @Override
+    public boolean onFragmentCreate() {
+        loadQuote();
+        return super.onFragmentCreate();
+    }
+
+    private void loadQuote() {
+        final long uid = org.telegram.messenger.AbugramAccess.currentUid;
+        if (uid == 0 || quoteLoading) return;
+        quoteLoading = true;
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            org.json.JSONObject q = null;
+            try {
+                q = new org.json.JSONObject(org.telegram.messenger.AbugramAccess.request("GET",
+                        org.telegram.messenger.AbugramProxy.RELAY + "/pay/quote?uid=" + uid, null));
+            } catch (Throwable e) {
+                org.telegram.messenger.FileLog.e(e);
+            }
+            final org.json.JSONObject result = q;
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+                quoteLoading = false;
+                if (result != null) quote = result;
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            });
+        });
+    }
+
+    private static String som(long uzs) {
+        java.text.DecimalFormatSymbols sym = new java.text.DecimalFormatSymbols(java.util.Locale.US);
+        sym.setGroupingSeparator(' ');
+        return new java.text.DecimalFormat("#,###", sym).format(uzs) + " so'm";
+    }
+
+    private void fillSubscription(ArrayList<UItem> items) {
+        items.add(UItem.asHeader("Obuna / Подписка"));
+        if (quote == null) {
+            items.add(UItem.asButton(ID_SUBSCRIBE, "Xabarchi Pro", quoteLoading ? "..." : ""));
+            items.add(UItem.asShadow("Obuna ixtiyoriy: ilova obunasiz ham ishlayveradi."));
+            return;
+        }
+        long until = quote.optLong("proUntil", 0);
+        long price = quote.optLong("priceUzs", 0);
+        long fin = quote.optLong("finalUzs", price);
+        int days = quote.optInt("days", 30);
+        if (until > System.currentTimeMillis()) {
+            String date = new java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.US).format(new java.util.Date(until));
+            items.add(UItem.asButton(ID_SUBSCRIBE, "Xabarchi Pro", "faol, " + date + " gacha"));
+            items.add(UItem.asShadow("Rahmat! Muddatni uzaytirish uchun shu qatorni bosing."));
+        } else if (price > 0) {
+            String value = som(fin) + " / " + days + " kun";
+            items.add(UItem.asButton(ID_SUBSCRIBE, "Xabarchi Pro", value));
+            org.json.JSONObject disc = quote.optJSONObject("discount");
+            items.add(UItem.asShadow(disc != null
+                    ? "Hozir " + disc.optInt("pct") + "% chegirma (" + som(price) + " o'rniga). Obuna ixtiyoriy: ilova obunasiz ham ishlayveradi."
+                    : "Obuna ixtiyoriy: ilova obunasiz ham ishlayveradi."));
+        } else {
+            items.add(UItem.asButton(ID_SUBSCRIBE, "Xabarchi Pro", "hozircha bepul"));
+            items.add(UItem.asShadow("Hozir hamma imkoniyatlar bepul."));
+        }
+    }
 
     @Override
     protected CharSequence getTitle() {
@@ -37,6 +103,7 @@ public class AbugramSettingsActivity extends UniversalFragment {
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         AbugramConfig.load();
+        fillSubscription(items);
 
         if (AbugramConfig.isAdmin) {
             items.add(UItem.asButton(ID_ADMIN, 0, "Admin panel"));
@@ -140,6 +207,13 @@ public class AbugramSettingsActivity extends UniversalFragment {
             case ID_ADMIN:
                 org.telegram.messenger.browser.Browser.openUrl(getParentActivity(), "https://tashlanov.uz/xabarchi/admin/");
                 return;
+            case ID_SUBSCRIBE:
+                if (quote != null && quote.optLong("priceUzs", 0) <= 0 && quote.optLong("proUntil", 0) <= System.currentTimeMillis()) {
+                    return;
+                }
+                org.telegram.messenger.browser.Browser.openUrl(getParentActivity(),
+                        "https://tashlanov.uz/xabarchi/pay/?uid=" + org.telegram.messenger.AbugramAccess.currentUid);
+                return;
             case ID_PROXY:
                 presentFragment(new ProxyListActivity());
                 return;
@@ -150,6 +224,12 @@ public class AbugramSettingsActivity extends UniversalFragment {
         if (view instanceof TextCheckCell) {
             ((TextCheckCell) view).setChecked(value);
         }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        loadQuote();
     }
 
     @Override
