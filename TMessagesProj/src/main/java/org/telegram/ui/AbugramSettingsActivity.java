@@ -138,7 +138,7 @@ public class AbugramSettingsActivity extends UniversalFragment {
                 value = AbugramConfig.splashSound = !AbugramConfig.splashSound;
                 break;
             case ID_ADMIN:
-                org.telegram.messenger.browser.Browser.openUrl(getParentActivity(), "https://abdulaziz0196.github.io/tashlanov.ru/abugram/admin.html");
+                org.telegram.messenger.browser.Browser.openUrl(getParentActivity(), "https://tashlanov.uz/xabarchi/admin/");
                 return;
             case ID_PROXY:
                 presentFragment(new ProxyListActivity());
