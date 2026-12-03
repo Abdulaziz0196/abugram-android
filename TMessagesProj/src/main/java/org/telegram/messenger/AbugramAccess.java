@@ -79,9 +79,62 @@ public class AbugramAccess {
         boolean ghost = json.optBoolean("ghost", false);
         boolean admin = json.optBoolean("admin", false);
         boolean pro = json.optBoolean("pro", false);
+        boolean was = prefs().getBoolean("pro", false);
         prefs().edit().putBoolean("ghost", ghost).putBoolean("admin", admin).putBoolean("pro", pro).apply();
         AbugramConfig.ghostAllowed = ghost;
         AbugramConfig.isAdmin = admin;
+        lastAccessAt = System.currentTimeMillis();
+        if (was != pro) {
+            AndroidUtilities.runOnUIThread(() -> {
+                for (Runnable r : new java.util.ArrayList<>(proListeners)) {
+                    try {
+                        r.run();
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
+                }
+            });
+        }
+    }
+
+    /** Called on the UI thread when Pro starts or ends (a gift or a payment); held weakly, so keep a reference. */
+    public static final java.util.Set<Runnable> proListeners = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+    private static volatile long lastAccessAt;
+    private static boolean polling;
+
+    /**
+     * While the app is open, the Pro state is asked again every few minutes (a gift from the admin panel reaches the
+     * app in minutes, not at the next start); also when the app comes back to the screen. Nothing runs in the background.
+     */
+    public static void onAppResume() {
+        if (currentUid != 0 && System.currentTimeMillis() - lastAccessAt > 60_000L) {
+            refreshSoon();
+        }
+        synchronized (AbugramAccess.class) {
+            if (polling) return;
+            polling = true;
+        }
+        Utilities.globalQueue.postRunnable(AbugramAccess::poll, POLL_MS);
+    }
+
+    private static final long POLL_MS = 3L * 60 * 1000;
+
+    private static void poll() {
+        if (ApplicationLoader.mainInterfacePaused) {
+            synchronized (AbugramAccess.class) {
+                polling = false;
+            }
+            return;
+        }
+        long uid = currentUid;
+        if (uid != 0) {
+            try {
+                fetchAccess(uid);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }
+        Utilities.globalQueue.postRunnable(AbugramAccess::poll, POLL_MS);
     }
 
     private static void hello(long uid) throws Exception {

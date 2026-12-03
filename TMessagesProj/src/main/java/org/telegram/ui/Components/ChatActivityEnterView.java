@@ -637,6 +637,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private int originalViewHeight;
     private LinearLayout attachLayout;
     private ImageView xabDictateButton;
+    private final Runnable xabProListener = this::syncXabDictate;
     private ViewPropertyAnimator attachButtonAnimator;
     private ImageView attachButton;
     private AiButtonDrawable aiButtonIcon;
@@ -2881,14 +2882,17 @@ public class ChatActivityEnterView extends FrameLayout implements
             });
             attachButton.setContentDescription(getString(R.string.AccDescrAttachButton));
 
-            // Xabarchi Pro: speak, and the words are typed into the field as they are said
-            if (org.telegram.messenger.AbugramAccess.isPro()) {
+            // Xabarchi Pro: speak, and the words are typed into the field as they are said. Always made, shown only while
+            // the account has Pro (a gift or a subscription can start while the chat is open: see syncXabDictate)
+            {
                 xabDictateButton = new ImageView(context);
                 xabDictateButton.setScaleType(ImageView.ScaleType.CENTER);
                 xabDictateButton.setImageResource(R.drawable.input_mic);
                 ThemeBind.colorFilter(xabDictateButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
                 ThemeBind.selectorBackground(xabDictateButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
                 xabDictateButton.setContentDescription("Ovozdan matn");
+                xabDictateButton.setVisibility(org.telegram.messenger.AbugramAccess.isPro() ? VISIBLE : GONE);
+                org.telegram.messenger.AbugramAccess.proListeners.add(xabProListener);
                 attachLayout.addView(xabDictateButton, 0, LayoutHelper.createLinear(DEFAULT_HEIGHT, DEFAULT_HEIGHT));
                 // a long press: the saved templates, one tap puts the text into the field
                 xabDictateButton.setOnLongClickListener(v -> {
@@ -6778,8 +6782,19 @@ public class ChatActivityEnterView extends FrameLayout implements
         }, 500);
     }
 
+    /** Shows or hides the Pro dictation button after the account's Pro state changed. */
+    public void syncXabDictate() {
+        if (xabDictateButton == null) return;
+        int v = org.telegram.messenger.AbugramAccess.isPro() ? VISIBLE : GONE;
+        if (xabDictateButton.getVisibility() != v) {
+            xabDictateButton.setVisibility(v);
+            updateFieldRight(lastAttachVisible);
+        }
+    }
+
     public void onResume() {
         isPaused = false;
+        syncXabDictate();
         if (hideKeyboardRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(hideKeyboardRunnable);
             hideKeyboardRunnable = null;

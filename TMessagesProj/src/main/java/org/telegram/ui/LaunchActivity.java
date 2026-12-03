@@ -7219,6 +7219,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onResume();
         WidgetMedia.onAppPaused(false);
         isResumed = true;
+        org.telegram.messenger.AbugramAccess.onAppResume(); // Xabarchi: a Pro gift reaches the app in minutes
         PipCoordinator.getInstance().onActivityResume(this);
         if (onResumeStaticCallback != null) {
             onResumeStaticCallback.run();
