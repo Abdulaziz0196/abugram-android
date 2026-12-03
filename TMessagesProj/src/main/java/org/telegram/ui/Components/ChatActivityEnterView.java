@@ -636,6 +636,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private int originalViewHeight;
     private LinearLayout attachLayout;
+    private ImageView xabDictateButton;
     private ViewPropertyAnimator attachButtonAnimator;
     private ImageView attachButton;
     private AiButtonDrawable aiButtonIcon;
@@ -2879,6 +2880,28 @@ public class ChatActivityEnterView extends FrameLayout implements
                 delegate.didPressAttachButton();
             });
             attachButton.setContentDescription(getString(R.string.AccDescrAttachButton));
+
+            // Xabarchi Pro: speak, and the words are typed into the field as they are said
+            if (org.telegram.messenger.AbugramAccess.isPro()) {
+                xabDictateButton = new ImageView(context);
+                xabDictateButton.setScaleType(ImageView.ScaleType.CENTER);
+                xabDictateButton.setImageResource(R.drawable.input_mic);
+                ThemeBind.colorFilter(xabDictateButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+                ThemeBind.selectorBackground(xabDictateButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+                xabDictateButton.setContentDescription("Ovozdan matn");
+                attachLayout.addView(xabDictateButton, 0, LayoutHelper.createLinear(DEFAULT_HEIGHT, DEFAULT_HEIGHT));
+                xabDictateButton.setOnClickListener(v -> org.telegram.messenger.AbugramDictation.toggle(
+                        parentActivity, messageEditText, listening -> {
+                            if (xabDictateButton != null) {
+                                xabDictateButton.setColorFilter(listening ? 0xffe53935 : getThemedColor(Theme.key_glass_defaultIcon), PorterDuff.Mode.MULTIPLY);
+                                xabDictateButton.setScaleX(listening ? 1.15f : 1f);
+                                xabDictateButton.setScaleY(listening ? 1.15f : 1f);
+                            }
+                            if (listening && getContext() != null) {
+                                android.widget.Toast.makeText(getContext(), "Gapiring… (to'xtatish uchun yana bosing)", android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                        }));
+            }
             updateFieldRight(1);
         }
 
@@ -8901,6 +8924,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             } else {
                 layoutParams.rightMargin = dp(2);
             }
+        }
+        if ((attachVisible == 1 || attachVisible == 2) && xabDictateButton != null && xabDictateButton.getVisibility() == VISIBLE && !(isStories && isLiveComment)) {
+            layoutParams.rightMargin += dp(48);
         }
         layoutParams.rightMargin = Math.max(layoutParams.rightMargin, Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT)));
         if (doneButton != null && doneButton.getVisibility() == VISIBLE) {
