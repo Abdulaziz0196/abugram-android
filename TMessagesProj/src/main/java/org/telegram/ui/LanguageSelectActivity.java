@@ -339,6 +339,16 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                             LocaleController.getInstance().cancelRemoteLanguageRequest(reqId);
                         });
                     }
+                    // Xabarchi: on a slow connection the language pack can take long; the screen is not held for it
+                    // (the language is applied as soon as the pack arrives)
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (progressDialog.isShowing()) {
+                            progressDialog.dismiss();
+                            if (getParentActivity() != null) {
+                                android.widget.Toast.makeText(getParentActivity(), "Til yuklanmoqda: internet tiklanganda o'zi almashadi", android.widget.Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    }, 12000);
 
                     String langCode = localeInfo.pluralLangCode,
                             prevLangCode = prevLocale.pluralLangCode;

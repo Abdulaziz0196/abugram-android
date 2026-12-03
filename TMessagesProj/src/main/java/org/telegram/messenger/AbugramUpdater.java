@@ -260,6 +260,156 @@ public class AbugramUpdater {
         }
     }
 
+    private static volatile boolean screenShown;
+    private static android.app.Dialog screen;
+
+    /**
+     * The admin requires a newer build: a full screen over the app that says so and updates from inside the app, instead
+     * of the app just losing its connection. It goes away by itself when the admin turns the requirement off.
+     */
+    public static void requireUpdate() {
+        if (screenShown) return;
+        screenShown = true;
+        AndroidUtilities.runOnUIThread(AbugramUpdater::showScreen);
+    }
+
+    private static void showScreen() {
+        LaunchActivity activity = LaunchActivity.instance;
+        if (activity == null || activity.isFinishing()) {
+            AndroidUtilities.runOnUIThread(AbugramUpdater::showScreen, 2000);
+            return;
+        }
+        final android.app.Dialog d = new android.app.Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        android.widget.LinearLayout col = new android.widget.LinearLayout(activity);
+        col.setOrientation(android.widget.LinearLayout.VERTICAL);
+        col.setGravity(android.view.Gravity.CENTER);
+        col.setBackgroundColor(0xff0b1220);
+        int pad = AndroidUtilities.dp(32);
+        col.setPadding(pad, pad, pad, pad);
+
+        android.widget.ImageView logo = new android.widget.ImageView(activity);
+        logo.setImageResource(R.drawable.abugram_logo);
+        col.addView(logo, new android.widget.LinearLayout.LayoutParams(AndroidUtilities.dp(120), AndroidUtilities.dp(120)));
+
+        android.widget.TextView title = new android.widget.TextView(activity);
+        title.setText("Yangi versiya chiqdi");
+        title.setTextColor(0xffffffff);
+        title.setTextSize(22);
+        title.setTypeface(AndroidUtilities.bold());
+        title.setGravity(android.view.Gravity.CENTER);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = AndroidUtilities.dp(24);
+        col.addView(title, lp);
+
+        android.widget.TextView text = new android.widget.TextView(activity);
+        text.setText("Xabarchi ishlashi uchun yangilang. Chatlaringiz joyida qoladi.\nОбновите Xabarchi, чтобы продолжить.");
+        text.setTextColor(0xffb8c4d9);
+        text.setTextSize(15);
+        text.setGravity(android.view.Gravity.CENTER);
+        lp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = AndroidUtilities.dp(10);
+        col.addView(text, lp);
+
+        android.widget.TextView button = new android.widget.TextView(activity);
+        button.setText("Yangilash");
+        button.setTextColor(0xffffffff);
+        button.setTextSize(17);
+        button.setTypeface(AndroidUtilities.bold());
+        button.setGravity(android.view.Gravity.CENTER);
+        button.setBackground(org.telegram.ui.ActionBar.Theme.createRoundRectDrawable(AndroidUtilities.dp(14), 0xff2f80ed));
+        lp = new android.widget.LinearLayout.LayoutParams(-1, AndroidUtilities.dp(52));
+        lp.topMargin = AndroidUtilities.dp(32);
+        col.addView(button, lp);
+        button.setOnClickListener(v -> updateNow(activity));
+
+        android.widget.TextView site = new android.widget.TextView(activity);
+        site.setText("Saytdan yuklab olish");
+        site.setTextColor(0xff8fb8ff);
+        site.setTextSize(15);
+        site.setGravity(android.view.Gravity.CENTER);
+        lp = new android.widget.LinearLayout.LayoutParams(-1, AndroidUtilities.dp(44));
+        lp.topMargin = AndroidUtilities.dp(8);
+        col.addView(site, lp);
+        site.setOnClickListener(v -> org.telegram.messenger.browser.Browser.openUrl(activity, "https://tashlanov.uz/xabarchi/"));
+
+        d.setContentView(col);
+        d.setCancelable(false);
+        d.setCanceledOnTouchOutside(false);
+        screen = d;
+        try {
+            d.show();
+        } catch (Throwable e) {
+            FileLog.e(e);
+            screenShown = false;
+            return;
+        }
+        watchRequirement();
+    }
+
+    /** Downloads the newest build and installs it, with the progress shown over the update screen. */
+    private static void updateNow(Activity activity) {
+        if (busy) return;
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                JSONObject j = new JSONObject(get(MIRROR));
+                String url = j.optString("download", "");
+                if (j.optBoolean("ok", false) && url.startsWith("https://")) {
+                    fallbackUrl = j.optString("github", "");
+                    String sha = j.optString("sha256", "");
+                    int build = j.optInt("build", 0);
+                    long size = j.optLong("size");
+                    AndroidUtilities.runOnUIThread(() -> start(activity, build, url, size, sha.isEmpty() ? "" : "sha256:" + sha));
+                    return;
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            try {
+                JSONObject release = new JSONObject(get(RELEASE));
+                JSONArray assets = release.optJSONArray("assets");
+                for (int i = 0; assets != null && i < assets.length(); i++) {
+                    JSONObject a = assets.getJSONObject(i);
+                    if (!a.optString("name").toLowerCase(Locale.US).endsWith(".apk")) continue;
+                    int build = parseBuild(release.optString("tag_name", ""));
+                    AndroidUtilities.runOnUIThread(() -> start(activity, build, a.optString("browser_download_url"), a.optLong("size"), a.optString("digest", "")));
+                    return;
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            AndroidUtilities.runOnUIThread(() -> org.telegram.messenger.browser.Browser.openUrl(activity, "https://tashlanov.uz/xabarchi/"));
+        });
+    }
+
+    /** Every 30 seconds: when the admin no longer requires a newer build, the screen closes. */
+    private static void watchRequirement() {
+        Utilities.globalQueue.postRunnable(() -> {
+            boolean still = true;
+            try {
+                JSONObject c = new JSONObject(get(AbugramProxy.RELAY + "/config"));
+                int min = c.optInt("minBuild", 0);
+                still = min > 0 && AbugramVersion.build() < min;
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            if (!still) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    android.app.Dialog d = screen;
+                    screen = null;
+                    screenShown = false;
+                    if (d != null) {
+                        try {
+                            d.dismiss();
+                        } catch (Throwable ignore) {
+                        }
+                    }
+                });
+                return;
+            }
+            watchRequirement();
+        }, 30000);
+    }
+
     private static void toast(String text) {
         AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(ApplicationLoader.applicationContext, text, android.widget.Toast.LENGTH_LONG).show());
     }

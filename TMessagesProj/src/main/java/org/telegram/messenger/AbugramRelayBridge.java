@@ -477,6 +477,7 @@ public class AbugramRelayBridge {
                     outcome = DONE;
                 } else if (status == 426) {
                     log("relay asks for an update");
+                    AbugramUpdater.requireUpdate();
                     outcome = GIVE_UP; // the same answer from every relay
                 } else {
                     log("relay " + relay.base + " answered " + status);

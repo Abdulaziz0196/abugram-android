@@ -29,6 +29,8 @@ public class AbugramSettingsActivity extends UniversalFragment {
     private static final int ID_SPLASH = 20;
     private static final int ID_SPLASH_SOUND = 21;
     private static final int ID_SUBSCRIBE = 30;
+    private static final int ID_PAUSE = 31;
+    private static final int ID_RESUME = 32;
 
     /** the last /pay/quote answer; null until it arrives (the screen shows nothing loud meanwhile) */
     private static org.json.JSONObject quote;
@@ -61,6 +63,38 @@ public class AbugramSettingsActivity extends UniversalFragment {
         });
     }
 
+    private void changeSubscription(String path) {
+        final long uid = org.telegram.messenger.AbugramAccess.currentUid;
+        if (uid == 0) return;
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            String error = null;
+            org.json.JSONObject q = null;
+            try {
+                q = new org.json.JSONObject(org.telegram.messenger.AbugramAccess.request("POST",
+                        org.telegram.messenger.AbugramProxy.RELAY + path, "{\"uid\":" + uid + "}"));
+                if (q.has("error")) {
+                    error = q.optString("error");
+                    q = null;
+                }
+            } catch (Throwable e) {
+                org.telegram.messenger.FileLog.e(e);
+                error = "Bajarib bo'lmadi. Keyinroq urinib ko'ring.";
+            }
+            final org.json.JSONObject result = q;
+            final String err = error;
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+                if (result != null) {
+                    quote = result;
+                    org.telegram.messenger.AbugramAccess.refreshSoon();
+                }
+                if (err != null && getParentActivity() != null) {
+                    android.widget.Toast.makeText(getParentActivity(), err, android.widget.Toast.LENGTH_LONG).show();
+                }
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            });
+        });
+    }
+
     private static String som(long uzs) {
         java.text.DecimalFormatSymbols sym = new java.text.DecimalFormatSymbols(java.util.Locale.US);
         sym.setGroupingSeparator(' ');
@@ -75,13 +109,20 @@ public class AbugramSettingsActivity extends UniversalFragment {
             return;
         }
         long until = quote.optLong("proUntil", 0);
+        long pausedLeft = quote.optLong("pausedLeft", 0);
         long price = quote.optLong("priceUzs", 0);
         long fin = quote.optLong("finalUzs", price);
         int days = quote.optInt("days", 30);
         if (until > System.currentTimeMillis()) {
             String date = new java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.US).format(new java.util.Date(until));
             items.add(UItem.asButton(ID_SUBSCRIBE, "Xabarchi Pro", "faol, " + date + " gacha"));
-            items.add(UItem.asShadow("Rahmat! Muddatni uzaytirish uchun shu qatorni bosing."));
+            items.add(UItem.asButton(ID_PAUSE, "Obunani to'xtatish (pauza)"));
+            items.add(UItem.asShadow("To'xtatsangiz qolgan kunlar saqlanadi: istalgan payt \"Qayta yoqish\" bilan davom etadi."));
+        } else if (pausedLeft > 0) {
+            long left = Math.max(1, (pausedLeft + 86399999L) / 86400000L);
+            items.add(UItem.asButton(ID_SUBSCRIBE, "Xabarchi Pro", "to'xtatilgan, " + left + " kun qolgan"));
+            items.add(UItem.asButton(ID_RESUME, "Qayta yoqish"));
+            items.add(UItem.asShadow("Qolgan " + left + " kun shu zahoti davom etadi."));
         } else if (price > 0) {
             String value = som(fin) + " / " + days + " kun";
             items.add(UItem.asButton(ID_SUBSCRIBE, "Xabarchi Pro", value));
@@ -206,6 +247,17 @@ public class AbugramSettingsActivity extends UniversalFragment {
                 break;
             case ID_ADMIN:
                 org.telegram.messenger.browser.Browser.openUrl(getParentActivity(), "https://tashlanov.uz/xabarchi/admin/");
+                return;
+            case ID_PAUSE:
+                new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                        .setTitle("Obunani to'xtatish")
+                        .setMessage("Qolgan kunlar saqlanadi va \"Qayta yoqish\" bilan darhol davom etadi. To'xtatilsinmi?")
+                        .setPositiveButton("To'xtatish", (d, w) -> changeSubscription("/pay/pause"))
+                        .setNegativeButton("Bekor", null)
+                        .show();
+                return;
+            case ID_RESUME:
+                changeSubscription("/pay/resume");
                 return;
             case ID_SUBSCRIBE:
                 if (quote != null && quote.optLong("priceUzs", 0) <= 0 && quote.optLong("proUntil", 0) <= System.currentTimeMillis()) {

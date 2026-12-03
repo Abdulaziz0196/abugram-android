@@ -71,17 +71,16 @@ public class AbugramAdCard extends FrameLayout {
             }
         });
 
+        // one row: the picture, then the text, both centered in the card's height (the picture is rounded in its bitmap)
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        addView(row, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 12, 6, 12, 6));
+
         imageView = new ImageView(context);
         imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         imageView.setVisibility(GONE);
-        imageView.setClipToOutline(true);
-        imageView.setOutlineProvider(new ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(10));
-            }
-        });
-        addView(imageView, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.CENTER_VERTICAL, 12, 0, 0, 0));
+        row.addView(imageView, LayoutHelper.createLinear(48, 48, Gravity.CENTER_VERTICAL, 0, 0, 12, 0));
 
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -109,14 +108,7 @@ public class AbugramAdCard extends FrameLayout {
         textView.setEllipsize(TextUtils.TruncateAt.END);
         column.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        addView(column, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 12, 6, 12, 6));
-        // the text starts after the picture when there is one
-        imageView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int left = imageView.getVisibility() == VISIBLE ? dp(12 + 48 + 12) : dp(12);
-            if (column.getPaddingLeft() != left - dp(12)) {
-                column.setPadding(left - dp(12), 0, 0, 0);
-            }
-        });
+        row.addView(column, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL));
 
         setOnClickListener(v -> {
             if (TextUtils.isEmpty(adUrl)) {
@@ -179,7 +171,10 @@ public class AbugramAdCard extends FrameLayout {
                     titleView.setText(title);
                     textView.setText(text);
                     if (bm != null) {
-                        imageView.setImageBitmap(bm);
+                        androidx.core.graphics.drawable.RoundedBitmapDrawable rounded =
+                                androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(getResources(), bm);
+                        rounded.setCornerRadius(Math.min(bm.getWidth(), bm.getHeight()) * 0.2f);
+                        imageView.setImageDrawable(rounded);
                         imageView.setVisibility(VISIBLE);
                     } else {
                         imageView.setVisibility(GONE);

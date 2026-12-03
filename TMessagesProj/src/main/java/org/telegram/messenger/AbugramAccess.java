@@ -133,7 +133,7 @@ public class AbugramAccess {
         final String title = c.optString(update ? "updateTitle" : "payTitle", update ? "Yangilash kerak" : "Obuna kerak");
         final String message = c.optString(update ? "updateMessage" : "payMessage", "");
         if (update) {
-            AbugramUpdater.check(true);
+            AbugramUpdater.requireUpdate();
             return;
         }
         gateShown = true;
@@ -195,6 +195,19 @@ public class AbugramAccess {
             }
             watchGate(uid, round + 1);
         }, 5000);
+    }
+
+    /** After the subscription changed: the account's access (pro or not) is read again. */
+    public static void refreshSoon() {
+        final long uid = currentUid;
+        if (uid == 0) return;
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                fetchAccess(uid);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
     }
 
     public static String request(String method, String address, String json) throws Exception {
