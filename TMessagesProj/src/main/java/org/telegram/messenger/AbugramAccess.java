@@ -57,6 +57,7 @@ public class AbugramAccess {
         }
         currentUid = uid;
         AbugramInbox.startPolling();
+        org.telegram.ui.Components.AbugramAdCard.prefetch();
         try {
             fetchAccess(uid);
             hello(uid);

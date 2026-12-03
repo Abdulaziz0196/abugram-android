@@ -44,7 +44,8 @@ public class AbugramAdCard extends FrameLayout {
     public static final int RESERVED_DP = 84;
     public static final int CARD_DP = 76;
 
-    private static final long CACHE_MS = 60_000;
+    private static final long CACHE_MS = 5 * 60_000;
+    private static final java.util.HashMap<String, Bitmap> bitmaps = new java.util.HashMap<>();
     private static String cachedJson;
     private static long cachedAt;
 
@@ -159,7 +160,17 @@ public class AbugramAdCard extends FrameLayout {
                 String url = ad.optString("url");
                 Bitmap bitmap = null;
                 if (image.startsWith("https://")) {
-                    bitmap = fetchBitmap(image);
+                    synchronized (bitmaps) {
+                        bitmap = bitmaps.get(image);
+                    }
+                    if (bitmap == null) {
+                        bitmap = fetchBitmap(image);
+                        if (bitmap != null) {
+                            synchronized (bitmaps) {
+                                bitmaps.put(image, bitmap);
+                            }
+                        }
+                    }
                 }
                 final Bitmap bm = bitmap;
                 AndroidUtilities.runOnUIThread(() -> {
@@ -201,15 +212,55 @@ public class AbugramAdCard extends FrameLayout {
         }
     }
 
+    /** Warms the ad cache when the app starts, so a chat shows its ad at once. */
+    public static void prefetch() {
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                String json = fetchAds();
+                JSONArray ads = new JSONObject(json).optJSONArray("ads");
+                for (int i = 0; ads != null && i < ads.length(); i++) {
+                    String image = ads.getJSONObject(i).optString("image");
+                    boolean have;
+                    synchronized (bitmaps) {
+                        have = bitmaps.containsKey(image);
+                    }
+                    if (image.startsWith("https://") && !have) {
+                        Bitmap bm = fetchBitmap(image);
+                        if (bm != null) {
+                            synchronized (bitmaps) {
+                                bitmaps.put(image, bm);
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
+    }
+
     private static synchronized String fetchAds() throws Exception {
         long now = System.currentTimeMillis();
+        android.content.SharedPreferences prefs = org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("abugram_ads", android.content.Context.MODE_PRIVATE);
+        if (cachedJson == null) {
+            cachedJson = prefs.getString("json", null);
+            cachedAt = prefs.getLong("at", 0);
+        }
         if (cachedJson != null && now - cachedAt < CACHE_MS) {
             return cachedJson;
         }
-        String json = request("GET", AbugramProxy.RELAY + "/ads", null);
-        cachedJson = json;
-        cachedAt = now;
-        return json;
+        try {
+            String json = request("GET", AbugramProxy.RELAY + "/ads", null);
+            cachedJson = json;
+            cachedAt = now;
+            prefs.edit().putString("json", json).putLong("at", now).apply();
+            return json;
+        } catch (Throwable e) {
+            if (cachedJson != null) {
+                return cachedJson; // no connection: show the last known ads
+            }
+            throw e;
+        }
     }
 
     private static void countView(long id) {
