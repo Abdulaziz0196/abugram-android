@@ -58,7 +58,9 @@ public class AbugramInboxActivity extends BaseFragment {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
         scroll.addView(col, new FrameLayout.LayoutParams(-1, -2));
-        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1, Gravity.TOP, 0, 0, 0, AndroidUtilities.dp(56)));
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, -1, Gravity.TOP);
+        slp.bottomMargin = AndroidUtilities.dp(56);
+        root.addView(scroll, slp);
 
         // bottom bar, like a channel you cannot write to
         TextView bottom = new TextView(context);
