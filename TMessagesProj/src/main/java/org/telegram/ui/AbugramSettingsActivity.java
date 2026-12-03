@@ -251,7 +251,18 @@ public class AbugramSettingsActivity extends UniversalFragment {
             long price = quote.optLong("priceUzs", 0);
             long fin = quote.optLong("finalUzs", price);
             int days = quote.optInt("days", 30);
-            if (until > now) {
+            long giftUntil = quote.optLong("giftUntil", 0);
+            if (giftUntil > now && until <= now && pausedLeft <= 0) {
+                // the admin gave Pro to everybody for a while: nothing to pause or cancel, only to keep it after the gift
+                status.setText("🎁 Sovg'a Pro · " + date(giftUntil) + " gacha");
+                if (price > 0) {
+                    main.setText("Sovg'adan keyin ham: " + som(fin) + " / " + days + " kun");
+                    main.setOnClickListener(v -> openPay());
+                } else {
+                    main.setText("Sovg'a faol 🎁");
+                    main.setOnClickListener(null);
+                }
+            } else if (until > now) {
                 status.setText("Faol · " + date(until) + " gacha (" + daysLeft(until - now) + " kun)");
                 main.setText("Muddatni uzaytirish");
                 main.setOnClickListener(v -> openPay());
