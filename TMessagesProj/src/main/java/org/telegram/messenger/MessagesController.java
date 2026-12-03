@@ -22609,7 +22609,7 @@ public class MessagesController extends BaseController implements NotificationCe
             Collections.sort(allDialogs, dialogComparator);
         } catch (Exception e) {}
         isLeftPromoChannel = true;
-        if (promoDialog != null && promoDialog.id < 0 && promoDialogType != PROMO_TYPE_ABU) {
+        if (promoDialog != null && promoDialog.id < 0) {
             TLRPC.Chat chat = getChat(-promoDialog.id);
             if (chat != null && !chat.left) {
                 isLeftPromoChannel = false;
