@@ -68,6 +68,8 @@ public class AbugramSettingsActivity extends UniversalFragment {
     private static final int ID_SHARE = 16;
     private static final int ID_UPDATE = 17;
     private static final int ID_SITE = 18;
+    private static final int ID_TEMPLATE_ADD = 22;
+    private static final int ID_TEMPLATE_BASE = 1000;
     private static final int ID_SPLASH = 20;
     private static final int ID_SPLASH_SOUND = 21;
 
@@ -212,7 +214,7 @@ public class AbugramSettingsActivity extends UniversalFragment {
         top.addView(names, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL, 12, 0, 0, 0));
         card.addView(top);
 
-        TextView perks = text(context, "✓  Ovozdan matn: gapirsangiz, xabar o'zi yoziladi 🎙\n✓  Reklamasiz Xabarchi\n✓  Pauza: 7 kungacha, kunlar saqlanadi", 14, 0xeeffffff, false);
+        TextView perks = text(context, "✓  🎙 Ovozdan matn: gapirsangiz, xabar o'zi yoziladi\n✓  ⚡ Tezkor shablonlar har bir chatda\n✓  ⭐ Pro nishoni va reklamasiz Xabarchi\n✓  ⏸ Pauza: 7 kungacha, kunlar saqlanadi", 14, 0xeeffffff, false);
         perks.setLineSpacing(dp(3), 1f);
         card.addView(perks, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 14, 0, 0));
 
@@ -328,6 +330,18 @@ public class AbugramSettingsActivity extends UniversalFragment {
         }
         items.add(UItem.asShadow(null));
 
+        items.add(UItem.asHeader("Pro imkoniyatlari"));
+        boolean pro = AbugramAccess.isPro();
+        java.util.ArrayList<String> templates = org.telegram.messenger.AbugramTemplates.list();
+        for (int i = 0; i < templates.size(); i++) {
+            String t = templates.get(i);
+            items.add(UItem.asButton(ID_TEMPLATE_BASE + i, R.drawable.msg_saved, t.length() > 40 ? t.substring(0, 40) + "…" : t));
+        }
+        items.add(UItem.asButton(ID_TEMPLATE_ADD, R.drawable.msg_customize, "Shablon qo'shish"));
+        items.add(UItem.asShadow(pro
+                ? "Chatda 🎙 tugmasini bosing: gapirganingiz yoziladi. Bosib turing: shablonlar chiqadi. Shablonni o'chirish uchun ustiga bosing."
+                : "🎙 Ovozdan matn va shablonlar Xabarchi Pro obunachilari uchun. Shablonlarni hozir tayyorlab qo'yishingiz mumkin."));
+
         if (AbugramConfig.ghostAllowed) {
             items.add(UItem.asHeader("Ko'rinmas rejim"));
             items.add(UItem.asCheck(ID_GHOST_READ, "\"O'qildi\" belgisini yubormaslik").setChecked(AbugramConfig.ghostRead));
@@ -364,6 +378,21 @@ public class AbugramSettingsActivity extends UniversalFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         boolean value;
+        if (item.id >= ID_TEMPLATE_BASE) {
+            final int index = item.id - ID_TEMPLATE_BASE;
+            java.util.ArrayList<String> l = org.telegram.messenger.AbugramTemplates.list();
+            if (index >= l.size()) return;
+            new AlertDialog.Builder(getParentActivity())
+                    .setTitle("Shablon")
+                    .setMessage(l.get(index))
+                    .setPositiveButton("O'chirish", (d, w) -> {
+                        org.telegram.messenger.AbugramTemplates.remove(index);
+                        refresh();
+                    })
+                    .setNegativeButton("Yopish", null)
+                    .show();
+            return;
+        }
         switch (item.id) {
             case ID_GHOST_READ:
                 value = AbugramConfig.ghostRead = !AbugramConfig.ghostRead;
@@ -399,6 +428,9 @@ public class AbugramSettingsActivity extends UniversalFragment {
             case ID_SPLASH_SOUND:
                 value = AbugramConfig.splashSound = !AbugramConfig.splashSound;
                 break;
+            case ID_TEMPLATE_ADD:
+                addTemplate();
+                return;
             case ID_ADMIN:
                 Browser.openUrl(getParentActivity(), SITE + "admin/");
                 return;
@@ -439,6 +471,34 @@ public class AbugramSettingsActivity extends UniversalFragment {
         if (view instanceof TextCheckCell) {
             ((TextCheckCell) view).setChecked(value);
         }
+    }
+
+    private void addTemplate() {
+        Context context = getParentActivity();
+        if (context == null) return;
+        final org.telegram.ui.Components.EditTextBoldCursor field = new org.telegram.ui.Components.EditTextBoldCursor(context);
+        field.setHint("Masalan: Salom! Hozir band edim, keyinroq yozaman.");
+        field.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        field.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        field.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
+        field.setMaxLines(6);
+        field.setPadding(dp(4), dp(8), dp(4), dp(8));
+        field.setBackground(null);
+        field.setLineColors(Theme.getColor(Theme.key_dialogInputField), Theme.getColor(Theme.key_dialogInputFieldActivated), Theme.getColor(Theme.key_text_RedBold));
+        FrameLayout box = new FrameLayout(context);
+        box.addView(field, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 6, 24, 0));
+        new AlertDialog.Builder(context)
+                .setTitle("Yangi shablon")
+                .setView(box)
+                .setPositiveButton("Saqlash", (d, w) -> {
+                    if (!org.telegram.messenger.AbugramTemplates.add(field.getText().toString())) {
+                        Toast.makeText(context, "Saqlanmadi (bo'sh yoki " + org.telegram.messenger.AbugramTemplates.MAX + " tadan ko'p)", Toast.LENGTH_SHORT).show();
+                    }
+                    refresh();
+                })
+                .setNegativeButton("Bekor", null)
+                .show();
+        field.requestFocus();
     }
 
     /** The last requests through the relay: what to send the admin when something does not go through. */

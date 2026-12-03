@@ -2890,6 +2890,29 @@ public class ChatActivityEnterView extends FrameLayout implements
                 ThemeBind.selectorBackground(xabDictateButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
                 xabDictateButton.setContentDescription("Ovozdan matn");
                 attachLayout.addView(xabDictateButton, 0, LayoutHelper.createLinear(DEFAULT_HEIGHT, DEFAULT_HEIGHT));
+                // a long press: the saved templates, one tap puts the text into the field
+                xabDictateButton.setOnLongClickListener(v -> {
+                    java.util.ArrayList<String> templates = org.telegram.messenger.AbugramTemplates.list();
+                    if (templates.isEmpty()) {
+                        android.widget.Toast.makeText(getContext(), "Shablon yo'q: Xabarchi → Shablonlar bo'limida qo'shing", android.widget.Toast.LENGTH_LONG).show();
+                        return true;
+                    }
+                    CharSequence[] names = new CharSequence[templates.size()];
+                    for (int i = 0; i < names.length; i++) {
+                        String t = templates.get(i);
+                        names[i] = t.length() > 60 ? t.substring(0, 60) + "…" : t;
+                    }
+                    new org.telegram.ui.ActionBar.AlertDialog.Builder(getContext(), resourcesProvider)
+                            .setTitle("Shablonlar")
+                            .setItems(names, (d, which) -> {
+                                if (messageEditText == null) return;
+                                String t = templates.get(which);
+                                int at = Math.max(0, messageEditText.getSelectionEnd());
+                                messageEditText.getText().insert(Math.min(at, messageEditText.length()), t);
+                            })
+                            .show();
+                    return true;
+                });
                 xabDictateButton.setOnClickListener(v -> org.telegram.messenger.AbugramDictation.toggle(
                         parentActivity, messageEditText, listening -> {
                             if (xabDictateButton != null) {

@@ -3442,7 +3442,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 // theme hook only recolors when the color differs from the last one applied
                 logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
                 // Xabarchi: the app's name as text instead of the "Telegram" wordmark image
-                actionBar.setTitle("Xabarchi uz", statusDrawable);
+                actionBar.setTitle(org.telegram.messenger.AbugramAccess.isPro() ? "Xabarchi uz ⭐ Pro" : "Xabarchi uz", statusDrawable);
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {
