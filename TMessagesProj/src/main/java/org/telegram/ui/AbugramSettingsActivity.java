@@ -73,7 +73,7 @@ public class AbugramSettingsActivity extends UniversalFragment {
     private static final int ID_SPLASH = 20;
     private static final int ID_SPLASH_SOUND = 21;
 
-    private static final String SITE = "https://tashlanov.uz/xabarchi/";
+    private static final String SITE = "https://abdulaziz0196.github.io/tashlanov.ru/abugram/";
     private static final String CHANNEL = "https://t.me/my_aboutuz";
 
     /** the last /pay/quote answer; null until it arrives */
@@ -147,7 +147,7 @@ public class AbugramSettingsActivity extends UniversalFragment {
     }
 
     private void openPay() {
-        Browser.openUrl(getParentActivity(), "https://tashlanov.uz/xabarchi/pay/?uid=" + AbugramAccess.currentUid);
+        Browser.openUrl(getParentActivity(), SITE + "pay.html?uid=" + AbugramAccess.currentUid);
     }
 
     private void askPause() {
@@ -335,10 +335,7 @@ public class AbugramSettingsActivity extends UniversalFragment {
         items.add(UItem.asButton(ID_CHANNEL, R.drawable.msg_channel, "Yangiliklar kanali"));
         items.add(UItem.asButton(ID_SHARE, R.drawable.msg_share, "Do'stlarga ulashish"));
         items.add(UItem.asButton(ID_UPDATE, R.drawable.msg_retry, "Yangilanishni tekshirish", AbugramVersion.name()));
-        items.add(UItem.asButton(ID_SITE, R.drawable.msg_link, "Sayt", "tashlanov.uz"));
-        if (AbugramConfig.isAdmin) {
-            items.add(UItem.asButton(ID_ADMIN, R.drawable.msg_admins, "Admin panel"));
-        }
+        items.add(UItem.asButton(ID_SITE, R.drawable.msg_link, "Sayt", "abdulaziz0196.github.io"));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader("Pro imkoniyatlari"));

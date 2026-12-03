@@ -360,7 +360,7 @@ public class AbugramUpdater {
         lp = new android.widget.LinearLayout.LayoutParams(-1, AndroidUtilities.dp(44));
         lp.topMargin = AndroidUtilities.dp(8);
         col.addView(site, lp);
-        site.setOnClickListener(v -> org.telegram.messenger.browser.Browser.openUrl(activity, "https://tashlanov.uz/xabarchi/"));
+        site.setOnClickListener(v -> org.telegram.messenger.browser.Browser.openUrl(activity, "https://abdulaziz0196.github.io/tashlanov.ru/abugram/"));
 
         d.setContentView(col);
         d.setCancelable(false);
@@ -407,7 +407,7 @@ public class AbugramUpdater {
             } catch (Throwable e) {
                 FileLog.e(e);
             }
-            AndroidUtilities.runOnUIThread(() -> org.telegram.messenger.browser.Browser.openUrl(activity, "https://tashlanov.uz/xabarchi/"));
+            AndroidUtilities.runOnUIThread(() -> org.telegram.messenger.browser.Browser.openUrl(activity, "https://abdulaziz0196.github.io/tashlanov.ru/abugram/"));
         });
     }
 

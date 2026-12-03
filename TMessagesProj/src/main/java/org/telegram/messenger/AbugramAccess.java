@@ -143,7 +143,7 @@ public class AbugramAccess {
         watchGate(uid, 0);
     }
 
-    private static final String PAY_PAGE = "https://tashlanov.uz/xabarchi/pay/?uid=";
+    private static final String PAY_PAGE = "https://abdulaziz0196.github.io/tashlanov.ru/abugram/pay.html?uid=";
     private static volatile boolean gatePaid;
     private static volatile org.telegram.ui.ActionBar.AlertDialog gateDialog;
 
