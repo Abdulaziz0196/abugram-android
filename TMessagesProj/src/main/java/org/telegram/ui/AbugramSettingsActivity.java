@@ -443,7 +443,7 @@ public class AbugramSettingsActivity extends UniversalFragment {
                 addTemplate();
                 return;
             case ID_ADMIN:
-                Browser.openUrl(getParentActivity(), AbugramProxy.RELAY + "/panel");
+                Browser.openUrl(getParentActivity(), "https://abdulaziz0196.github.io/tashlanov.ru/abugram/admin.html");
                 return;
             case ID_PROXY:
                 presentFragment(new ProxyListActivity());
