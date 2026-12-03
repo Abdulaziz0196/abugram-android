@@ -214,7 +214,7 @@ public class AbugramSettingsActivity extends UniversalFragment {
         top.addView(names, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL, 12, 0, 0, 0));
         card.addView(top);
 
-        TextView perks = text(context, "✓  🎙 Ovozdan matn: gapirsangiz, xabar o'zi yoziladi\n✓  ⚡ Tezkor shablonlar har bir chatda\n✓  ⭐ Pro nishoni va reklamasiz Xabarchi\n✓  ⏸ Pauza: 7 kungacha, kunlar saqlanadi", 14, 0xeeffffff, false);
+        TextView perks = text(context, "✓  🎙 Ovozdan matn: gapirsangiz, xabar o'zi yoziladi\n✓  ⚡ Tezkor shablonlar har bir chatda\n✓  ⭐ Pro nishoni\n✓  ⏸ Pauza: 7 kungacha, kunlar saqlanadi", 14, 0xeeffffff, false);
         perks.setLineSpacing(dp(3), 1f);
         card.addView(perks, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 14, 0, 0));
 

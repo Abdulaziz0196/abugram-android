@@ -179,8 +179,8 @@ public class AbugramAdCard extends FrameLayout {
                     } else {
                         imageView.setVisibility(GONE);
                     }
-                    // Xabarchi Pro: no Xabarchi ads (Telegram's own sponsored messages are not ours to hide)
-                    setShown(!org.telegram.messenger.AbugramAccess.isPro());
+                    // our ads are shown to everybody, subscribers too
+                    setShown(true);
                 });
                 countView(id);
             } catch (Throwable e) {
