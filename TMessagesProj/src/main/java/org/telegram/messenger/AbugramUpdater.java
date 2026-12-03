@@ -70,6 +70,36 @@ public class AbugramUpdater {
         }
     }
 
+    /** "Check for updates" in the Xabarchi menu: asks even if this build was skipped before, and says when there is none. */
+    public static void checkNow() {
+        if (busy) return;
+        Utilities.globalQueue.postRunnable(() -> {
+            int build = 0;
+            try {
+                JSONObject j = new JSONObject(get(MIRROR));
+                build = j.optInt("build", 0);
+            } catch (Throwable e) {
+                try {
+                    build = parseBuild(new JSONObject(get(RELEASE)).optString("tag_name", ""));
+                } catch (Throwable e2) {
+                    toast("Tekshirib bo'lmadi. Internetni tekshiring.");
+                    return;
+                }
+            }
+            if (build <= AbugramVersion.build()) {
+                toast("Sizda eng yangi versiya: " + AbugramVersion.name());
+                return;
+            }
+            ApplicationLoader.applicationContext.getSharedPreferences("abugram_update", Activity.MODE_PRIVATE).edit().remove("skipped").apply();
+            shown = false;
+            try {
+                if (!checkMirror(false)) check(false);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
+    }
+
     /** The site's /?api=latest: build, size, sha256 and the download link. Returns true when it has handled the check. */
     private static boolean checkMirror(boolean forced) {
         try {

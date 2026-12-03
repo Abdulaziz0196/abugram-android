@@ -197,6 +197,11 @@ public class AbugramAccess {
         }, 5000);
     }
 
+    /** Whether this account has a paid period now (Pro: no Xabarchi ads). */
+    public static boolean isPro() {
+        return prefs().getBoolean("pro", false);
+    }
+
     /** After the subscription changed: the account's access (pro or not) is read again. */
     public static void refreshSoon() {
         final long uid = currentUid;
