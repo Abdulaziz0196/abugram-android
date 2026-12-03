@@ -179,18 +179,18 @@ public class AbugramProxy {
                     ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).edit()
                             .putLong("directFailedAt", System.currentTimeMillis()).apply();
                     AndroidUtilities.runOnUIThread(() -> goBridge());
-                } else if (bad > 45000 && stage < 1) {
+                } else if (bad > 30000 && stage < 1) {
                     stage = 1; // fresh relay addresses, and all relays tried again
                     refreshDirectory();
                     AbugramRelayBridge b = bridge;
                     if (b != null) b.resetHealth();
-                } else if (bad > 100000 && stage < 2) {
+                } else if (bad > 60000 && stage < 2) {
                     stage = 2;
                     AndroidUtilities.runOnUIThread(() -> goDirect());
-                } else if (bad > 160000 && stage < 3) {
+                } else if (bad > 100000 && stage < 3) {
                     stage = 3;
                     AndroidUtilities.runOnUIThread(() -> goFallbackProxy());
-                } else if (bad > 260000) {
+                } else if (bad > 160000) {
                     badSince = now; // round again: the relay first
                     stage = 0;
                     AndroidUtilities.runOnUIThread(() -> goBridge());
@@ -210,6 +210,9 @@ public class AbugramProxy {
      * the relay carries far more people. Without a mobile network (Wi-Fi only, no SIM) the country is unknown: relay.
      */
     private static boolean directFirst() {
+        // Turned off: a phone with an Uzbek SIM in Russia (or a carrier that reports another country) started without the
+        // relay and stayed on a throttled direct connection. The relay first, for everybody, is what reliably works.
+        if (true) return directFirstNow = false;
         String country = "";
         try {
             android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) ApplicationLoader.applicationContext.getSystemService(android.content.Context.TELEPHONY_SERVICE);
