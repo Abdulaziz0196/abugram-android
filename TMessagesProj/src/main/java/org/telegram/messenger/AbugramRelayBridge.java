@@ -163,14 +163,20 @@ public class AbugramRelayBridge {
         return false;
     }
 
+    private final int spreadSeed = new java.util.Random().nextInt(1000);
+
     /** The best relay now, other than the one to avoid; null when there is no other. */
     private Relay pick(Relay avoid) {
         Relay best = null;
         double bestScore = Double.MAX_VALUE;
         long now = System.currentTimeMillis();
-        for (Relay r : relays) {
+        Relay[] all = relays;
+        for (int i = 0; i < all.length; i++) {
+            Relay r = all[i];
             if (r == avoid) continue;
-            double score = r.ewma + (r.fails > 0 && now - r.failedAt < 60000 ? 4000.0 * r.fails : 0);
+            // relays about as fast are shared out among the phones (each phone prefers a different one), not all on one
+            double spread = ((i + spreadSeed) % all.length) * 40.0;
+            double score = r.ewma + spread + (r.fails > 0 && now - r.failedAt < 60000 ? 4000.0 * r.fails : 0);
             if (score < bestScore) {
                 bestScore = score;
                 best = r;

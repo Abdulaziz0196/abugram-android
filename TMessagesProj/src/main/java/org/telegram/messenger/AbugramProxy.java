@@ -161,7 +161,8 @@ public class AbugramProxy {
             } else if (ok) {
                 badSince = 0;
                 stage = 0;
-                if (!mode.equals("bridge") && now - lastProbe > 5 * 60 * 1000) {
+                boolean directByChoice = mode.equals("direct") && directFirstNow;
+                if (!directByChoice && !mode.equals("bridge") && now - lastProbe > 5 * 60 * 1000) {
                     lastProbe = now;
                     AbugramRelayBridge b = bridge;
                     if (b != null && b.probe()) {
@@ -171,7 +172,14 @@ public class AbugramProxy {
             } else if (state != ConnectionsManager.ConnectionStateWaitingForNetwork) {
                 if (badSince == 0) badSince = now;
                 long bad = now - badSince;
-                if (bad > 45000 && stage < 1) {
+                if (directFirstNow && mode.equals("direct") && bad > 30000 && stage < 2) {
+                    // a direct connection does not work here after all: the relay from now on, and for a day on later starts
+                    stage = 2;
+                    directFirstNow = false;
+                    ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).edit()
+                            .putLong("directFailedAt", System.currentTimeMillis()).apply();
+                    AndroidUtilities.runOnUIThread(() -> goBridge());
+                } else if (bad > 45000 && stage < 1) {
                     stage = 1; // fresh relay addresses, and all relays tried again
                     refreshDirectory();
                     AbugramRelayBridge b = bridge;
@@ -192,6 +200,31 @@ public class AbugramProxy {
             FileLog.e(e);
         }
         Utilities.globalQueue.postRunnable(AbugramProxy::tick, 15000);
+    }
+
+    private static volatile boolean directFirstNow;
+
+    /**
+     * Whether to start with a direct connection: only when the phone's mobile network is outside Russia and a direct
+     * connection has not failed in the last day. Every user who does not need the relay leaves it to those who do, so
+     * the relay carries far more people. Without a mobile network (Wi-Fi only, no SIM) the country is unknown: relay.
+     */
+    private static boolean directFirst() {
+        String country = "";
+        try {
+            android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) ApplicationLoader.applicationContext.getSystemService(android.content.Context.TELEPHONY_SERVICE);
+            if (tm != null) {
+                country = tm.getNetworkCountryIso();
+                if (country == null || country.isEmpty()) country = tm.getSimCountryIso();
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        if (country == null || country.isEmpty() || country.equalsIgnoreCase("ru")) {
+            return directFirstNow = false;
+        }
+        long failedAt = ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).getLong("directFailedAt", 0);
+        return directFirstNow = System.currentTimeMillis() - failedAt > 24L * 3600 * 1000;
     }
 
     private static void setAutoFallback(boolean value) {
@@ -384,8 +417,13 @@ public class AbugramProxy {
             // proxy settings for picking by hand. Rotation would move away from the bridge, so it is off.
             SharedConfig.proxyRotationEnabled = false;
             SharedConfig.saveConfig();
-            select(bridgeInfo);
             prefs.edit().putBoolean(KEY_INITIALIZED, true).apply();
+            if (directFirst()) {
+                // outside Russia Telegram answers directly: the relay is kept for when that stops working
+                goDirect();
+            } else {
+                select(bridgeInfo);
+            }
             return;
         }
 
