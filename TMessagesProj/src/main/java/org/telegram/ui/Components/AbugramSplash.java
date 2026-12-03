@@ -45,7 +45,7 @@ public class AbugramSplash {
     private static void build(Activity activity, FrameLayout root) {
         final Context context = activity;
         final FrameLayout overlay = new FrameLayout(context);
-        overlay.setBackgroundColor(0xFF0F0F17);
+        overlay.setBackgroundColor(0xFF000000);
         overlay.setClickable(true);
 
         LinearLayout column = new LinearLayout(context);
@@ -54,14 +54,11 @@ public class AbugramSplash {
         overlay.addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
         FrameLayout logo = new FrameLayout(context);
-        GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.BL_TR, new int[]{0xFF6A5CFF, 0xFF00D5FF});
-        gradient.setCornerRadius(dp(34));
-        logo.setBackground(gradient);
         ImageView mark = new ImageView(context);
-        mark.setImageResource(R.drawable.abugram_icon_foreground);
-        mark.setScaleType(ImageView.ScaleType.FIT_XY);
+        mark.setImageResource(R.drawable.abugram_logo);
+        mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
         logo.addView(mark, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        column.addView(logo, new LinearLayout.LayoutParams(dp(132), dp(132)));
+        column.addView(logo, new LinearLayout.LayoutParams(dp(180), dp(180)));
 
         TextView name = new TextView(context);
         android.text.SpannableString title = new android.text.SpannableString("Xabarchi uz");
