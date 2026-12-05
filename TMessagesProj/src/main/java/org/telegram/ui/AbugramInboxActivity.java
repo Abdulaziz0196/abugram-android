@@ -62,6 +62,20 @@ public class AbugramInboxActivity extends BaseFragment {
         slp.bottomMargin = AndroidUtilities.dp(56);
         root.addView(scroll, slp);
 
+        // our ad, pinned at the top like in other chats: for everybody, subscribers too; a tap opens its link
+        org.telegram.ui.Components.AbugramAdCard[] adHolder = new org.telegram.ui.Components.AbugramAdCard[1];
+        org.telegram.ui.Components.AbugramAdCard ad = new org.telegram.ui.Components.AbugramAdCard(context, () -> {
+            org.telegram.ui.Components.AbugramAdCard a = adHolder[0];
+            int top = a != null && a.isAdShown() ? AndroidUtilities.dp(org.telegram.ui.Components.AbugramAdCard.CARD_DP + 12) : 0;
+            scroll.setPadding(0, top, 0, 0);
+        });
+        adHolder[0] = ad;
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(-1, AndroidUtilities.dp(org.telegram.ui.Components.AbugramAdCard.CARD_DP), Gravity.TOP);
+        alp.leftMargin = alp.rightMargin = AndroidUtilities.dp(8);
+        alp.topMargin = AndroidUtilities.dp(6);
+        root.addView(ad, alp);
+        ad.load();
+
         // bottom bar, like a channel you cannot write to
         TextView bottom = new TextView(context);
         bottom.setText("Bu chatga faqat Xabarchi uz yozadi");
@@ -115,7 +129,7 @@ public class AbugramInboxActivity extends BaseFragment {
             body.setTextColor(textColor);
             body.setLinkTextColor(linkColor);
             body.setTextSize(16);
-            Linkify.addLinks(body, Linkify.WEB_URLS);
+            linkify(body);
             b.addView(body);
             TextView time = new TextView(context);
             time.setText(DateFormat.format("HH:mm", new Date(ms)));
@@ -127,6 +141,10 @@ public class AbugramInboxActivity extends BaseFragment {
             lp.topMargin = AndroidUtilities.dp(4);
             lp.rightMargin = AndroidUtilities.dp(56);
             col.addView(b, lp);
+            if (m.url != null && !m.url.isEmpty()) {
+                final String bubbleUrl = m.url;
+                b.setOnClickListener(v -> Browser.openUrl(getParentActivity(), bubbleUrl)); // a tap on the message opens its link
+            }
 
             if (m.url != null && !m.url.isEmpty()) {
                 TextView btn = new TextView(context);
@@ -150,6 +168,33 @@ public class AbugramInboxActivity extends BaseFragment {
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
         AbugramInbox.markRead();
         return fragmentView;
+    }
+
+    /**
+     * Links in a message open like in any chat: web addresses, t.me links (inside the app) and @usernames; the text is
+     * still selectable-free so a tap on plain text does nothing.
+     */
+    private void linkify(TextView body) {
+        CharSequence text = body.getText();
+        android.text.SpannableString sp = new android.text.SpannableString(text);
+        Linkify.addLinks(sp, Linkify.WEB_URLS);
+        java.util.regex.Matcher mm = java.util.regex.Pattern.compile("(?<![\\w/.])@([A-Za-z][A-Za-z0-9_]{3,31})").matcher(text);
+        while (mm.find()) {
+            sp.setSpan(new android.text.style.URLSpan("https://t.me/" + mm.group(1)), mm.start(), mm.end(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        for (android.text.style.URLSpan u : sp.getSpans(0, sp.length(), android.text.style.URLSpan.class)) {
+            final String url = u.getURL();
+            int a = sp.getSpanStart(u), e = sp.getSpanEnd(u);
+            sp.removeSpan(u);
+            sp.setSpan(new android.text.style.ClickableSpan() {
+                @Override
+                public void onClick(View widget) {
+                    Browser.openUrl(getParentActivity(), url);
+                }
+            }, a, e, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        body.setText(sp);
+        body.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
     }
 
     private static TextView pill(Context context, String text, int bg, int fg) {
