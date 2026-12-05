@@ -2226,6 +2226,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 promoDialog = true;
                 if (messagesController.promoDialogType == MessagesController.PROMO_TYPE_PROXY) {
                     timeString = getString(R.string.UseProxySponsor);
+ } else if (messagesController.promoDialogType == MessagesController.PROMO_TYPE_ABU) {
+                    timeString = "Tavsiya";
                 } else if (messagesController.promoDialogType == MessagesController.PROMO_TYPE_PSA) {
                     timeString = getString("PsaType_" + messagesController.promoPsaType);
                     if (TextUtils.isEmpty(timeString)) {
@@ -3642,6 +3644,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     } else if (UserObject.isUserSelf(user) && !useMeForMyMessages && !isMonoForumTopicDialog) {
                         avatarDrawable.setAvatarType(AvatarDrawable.AVATAR_TYPE_SAVED);
                         avatarImage.setImage(null, null, avatarDrawable, null, user, 0);
+                    } else if (user.id == org.telegram.messenger.AbugramInbox.DIALOG_ID) {
+                        avatarImage.setImageBitmap(getContext().getResources().getDrawable(R.drawable.abugram_logo));
                     } else {
                         avatarImage.setForUserOrChat(user, avatarDrawable, null, true, VectorAvatarThumbDrawable.TYPE_SMALL, false);
                     }
