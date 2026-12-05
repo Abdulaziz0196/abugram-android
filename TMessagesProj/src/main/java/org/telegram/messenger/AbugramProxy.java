@@ -147,6 +147,9 @@ public class AbugramProxy {
         try {
             int state = ConnectionsManager.getInstance(UserConfig.selectedAccount).getConnectionState();
             boolean ok = state == ConnectionsManager.ConnectionStateConnected || state == ConnectionsManager.ConnectionStateUpdating;
+            // a voice message or a video going up keeps the line busy and the app may show "connecting" meanwhile: while
+            // the relay keeps answering, nothing is wrong and the connection is not switched (that would break the upload)
+            if (!ok && mode.equals("bridge") && System.currentTimeMillis() - AbugramRelayBridge.lastAnswerAt < 30000) ok = true;
             long now = SystemClock.elapsedRealtime();
             SharedConfig.ProxyInfo bridgeInfo = bridgeProxyInfo;
             boolean ours = bridgeInfo != null && (SharedConfig.currentProxy == bridgeInfo || !mode.equals("bridge"));

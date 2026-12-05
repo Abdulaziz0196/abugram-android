@@ -62,7 +62,10 @@ public class AbugramRelayBridge {
     }
 
     /** Big packets (file parts) go to the relay a few at a time: more only queue behind each other on the phone's uplink and time out. */
-    private static final Semaphore BIG_POSTS = new Semaphore(4);
+    private static final Semaphore BIG_POSTS = new Semaphore(2);
+
+    /** When the relay last answered a request (wall clock); while answers keep coming the connection is alive, even if a big upload makes the app show "connecting". */
+    public static volatile long lastAnswerAt;
     private static final int BIG_PACKET = 64 * 1024;
 
     private static final int KEEP_STATS = 40;
@@ -452,7 +455,7 @@ public class AbugramRelayBridge {
                 c.setRequestMethod("POST");
                 c.setDoOutput(true);
                 c.setConnectTimeout(12000);
-                c.setReadTimeout(45000);
+                c.setReadTimeout(message.length > BIG_PACKET ? 120000 : 45000); // a file part on a slow uplink takes long
                 c.setRequestProperty("Content-Type", "application/octet-stream");
                 c.setRequestProperty("X-Abugram-Build", String.valueOf(AbugramVersion.build())); // lets the relay ask old builds to update
                 c.setFixedLengthStreamingMode(message.length);
@@ -463,6 +466,7 @@ public class AbugramRelayBridge {
                 result = "HTTP " + status;
                 if (status == 200) {
                     byte[] body = readAll(c.getInputStream());
+                    lastAnswerAt = System.currentTimeMillis();
                     received = body.length;
                     result = "ok";
                     reuse = true;

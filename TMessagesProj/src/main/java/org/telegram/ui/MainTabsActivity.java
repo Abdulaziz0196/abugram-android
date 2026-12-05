@@ -366,6 +366,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.addView(tabs[index]);
             tabsView.setViewVisible(view, true, false);
         }
+        // Xabarchi: the news channel takes the Contacts tab's place (contacts stay in the menu and the side swipe)
+        final GlassTabView newsTab = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.ARTICLE, R.string.Settings);
+        newsTab.setLabel("Yangiliklar");
+        newsTab.setOnClickListener(v -> {
+            String channel = org.telegram.messenger.AbugramConfig.promoUser;
+            if (channel == null || channel.isEmpty()) channel = "my_aboutuz";
+            getMessagesController().openByUserName(channel, this, 0);
+        });
+        tabsView.addTabToIgnoreClick(newsTab);
+        tabsView.addView(newsTab, tabsView.indexOfChild(tabs[INDEX_CONTACTS]));
+        tabsView.setViewVisible(newsTab, true, false);
+        tabsView.setViewVisible(tabs[INDEX_CONTACTS], false, false);
         // Xabarchi: its own menu (subscription and settings) before the profile tab; it opens a screen, not a page
         final GlassTabView xabarchiTab = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.GIFT, R.string.Settings);
         xabarchiTab.setLabel("Xabarchi");
