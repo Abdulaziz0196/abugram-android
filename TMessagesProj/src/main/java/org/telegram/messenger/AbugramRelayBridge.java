@@ -62,10 +62,16 @@ public class AbugramRelayBridge {
     }
 
     /** Big packets (file parts) go to the relay a few at a time: more only queue behind each other on the phone's uplink and time out. */
-    private static final Semaphore BIG_POSTS = new Semaphore(2);
+    private static final int BIG_LIMIT = 2;
+    private static final Semaphore BIG_POSTS = new Semaphore(BIG_LIMIT);
 
     /** When the relay last answered a request (wall clock); while answers keep coming the connection is alive, even if a big upload makes the app show "connecting". */
     public static volatile long lastAnswerAt;
+
+    /** Whether a file part is on its way to the relay right now. */
+    public static boolean uploading() {
+        return BIG_POSTS.availablePermits() < BIG_LIMIT;
+    }
     private static final int BIG_PACKET = 64 * 1024;
 
     private static final int KEEP_STATS = 40;

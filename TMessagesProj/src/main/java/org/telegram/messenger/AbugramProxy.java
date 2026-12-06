@@ -139,6 +139,7 @@ public class AbugramProxy {
     private static final ArrayList<SharedConfig.ProxyInfo> fallbackProxies = new ArrayList<>();
     private static String mode = "bridge"; // bridge | direct | mtproxy
     private static long badSince;
+    private static long uploadHoldSince;
     private static int stage;
     private static long lastProbe;
     private static long lastDirectoryRefresh;
@@ -147,9 +148,16 @@ public class AbugramProxy {
         try {
             int state = ConnectionsManager.getInstance(UserConfig.selectedAccount).getConnectionState();
             boolean ok = state == ConnectionsManager.ConnectionStateConnected || state == ConnectionsManager.ConnectionStateUpdating;
-            // a voice message or a video going up keeps the line busy and the app may show "connecting" meanwhile: while
-            // the relay keeps answering, nothing is wrong and the connection is not switched (that would break the upload)
-            if (!ok && mode.equals("bridge") && System.currentTimeMillis() - AbugramRelayBridge.lastAnswerAt < 30000) ok = true;
+            // a voice message or a video going up keeps the line busy and the app may show "connecting" meanwhile.
+            // Only while a file is actually going up, and for at most 90 s: small answers alone (pings) do not prove the
+            // chats work, and holding on to a relay that only answers those kept the app at "connecting" for good.
+            if (!ok && mode.equals("bridge") && AbugramRelayBridge.uploading() && System.currentTimeMillis() - AbugramRelayBridge.lastAnswerAt < 30000) {
+                long t = SystemClock.elapsedRealtime();
+                if (uploadHoldSince == 0) uploadHoldSince = t;
+                if (t - uploadHoldSince < 90000) ok = true;
+            } else if (ok || !AbugramRelayBridge.uploading()) {
+                uploadHoldSince = 0;
+            }
             long now = SystemClock.elapsedRealtime();
             SharedConfig.ProxyInfo bridgeInfo = bridgeProxyInfo;
             boolean ours = bridgeInfo != null && (SharedConfig.currentProxy == bridgeInfo || !mode.equals("bridge"));

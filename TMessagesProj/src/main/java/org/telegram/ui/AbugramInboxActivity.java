@@ -52,29 +52,26 @@ public class AbugramInboxActivity extends BaseFragment {
         }
         fragmentView = root;
 
+        // a column like a chat: the pinned ad on top (only when there is one), the messages, the bottom bar
+        LinearLayout page = new LinearLayout(context);
+        page.setOrientation(LinearLayout.VERTICAL);
+        root.addView(page, new FrameLayout.LayoutParams(-1, -1));
+
+        // our ad, pinned at the top like in other chats: for everybody, subscribers too; a tap opens its link
+        org.telegram.ui.Components.AbugramAdCard ad = new org.telegram.ui.Components.AbugramAdCard(context, null);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, AndroidUtilities.dp(org.telegram.ui.Components.AbugramAdCard.CARD_DP));
+        alp.leftMargin = alp.rightMargin = AndroidUtilities.dp(8);
+        alp.topMargin = AndroidUtilities.dp(6);
+        page.addView(ad, alp);
+        ad.load();
+
         ScrollView scroll = new ScrollView(context);
         scroll.setClipToPadding(false);
         LinearLayout col = new LinearLayout(context);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
         scroll.addView(col, new FrameLayout.LayoutParams(-1, -2));
-        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, -1, Gravity.TOP);
-        slp.bottomMargin = AndroidUtilities.dp(56);
-        root.addView(scroll, slp);
-
-        // our ad, pinned at the top like in other chats: for everybody, subscribers too; a tap opens its link
-        org.telegram.ui.Components.AbugramAdCard[] adHolder = new org.telegram.ui.Components.AbugramAdCard[1];
-        org.telegram.ui.Components.AbugramAdCard ad = new org.telegram.ui.Components.AbugramAdCard(context, () -> {
-            org.telegram.ui.Components.AbugramAdCard a = adHolder[0];
-            int top = a != null && a.isAdShown() ? AndroidUtilities.dp(org.telegram.ui.Components.AbugramAdCard.CARD_DP + 12) : 0;
-            scroll.setPadding(0, top, 0, 0);
-        });
-        adHolder[0] = ad;
-        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(-1, AndroidUtilities.dp(org.telegram.ui.Components.AbugramAdCard.CARD_DP), Gravity.TOP);
-        alp.leftMargin = alp.rightMargin = AndroidUtilities.dp(8);
-        alp.topMargin = AndroidUtilities.dp(6);
-        root.addView(ad, alp);
-        ad.load();
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         // bottom bar, like a channel you cannot write to
         TextView bottom = new TextView(context);
@@ -83,7 +80,7 @@ public class AbugramInboxActivity extends BaseFragment {
         bottom.setTextSize(15);
         bottom.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         bottom.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
-        root.addView(bottom, new FrameLayout.LayoutParams(-1, AndroidUtilities.dp(56), Gravity.BOTTOM));
+        page.addView(bottom, new LinearLayout.LayoutParams(-1, AndroidUtilities.dp(56)));
 
         List<AbugramInbox.Msg> list = AbugramInbox.list();
         int bubbleColor = getThemedColor(Theme.key_chat_inBubble);
