@@ -320,6 +320,21 @@ public class DownloadController extends BaseController implements NotificationCe
             editor.commit();
         }
 
+        if (!preferences.getBoolean("abugramAutoDl1", false)) {
+            // Xabarchi: voice, video, music and files are downloaded by themselves, on mobile data and Wi-Fi, from every chat
+            String all = "15_15_15_15_1048576_52428800_20971520_524288_1_1_1_0_100_1";
+            mobilePreset = new Preset(all, all);
+            wifiPreset = new Preset(all, all);
+            preferences.edit()
+                    .putString("mobilePreset", mobilePreset.toString())
+                    .putString("wifiPreset", wifiPreset.toString())
+                    .putInt("currentMobilePreset", currentMobilePreset = 3)
+                    .putInt("currentWifiPreset", currentWifiPreset = 3)
+                    .putBoolean("globalAutodownloadEnabled", true)
+                    .putBoolean("abugramAutoDl1", true)
+                    .commit();
+        }
+
         AndroidUtilities.runOnUIThread(() -> {
             getNotificationCenter().addObserver(DownloadController.this, NotificationCenter.fileLoadFailed);
             getNotificationCenter().addObserver(DownloadController.this, NotificationCenter.fileLoaded);
