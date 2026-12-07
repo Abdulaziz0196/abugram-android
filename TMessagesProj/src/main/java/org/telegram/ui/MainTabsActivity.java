@@ -324,7 +324,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView = new MainTabsLayout(context, resourceProvider);
         tabsView.setClipChildren(false);
         tabsView.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4));
-        tabsView.setMaxWidth(dp(328 + DialogsActivity.MAIN_TABS_MARGIN * 2));
+        tabsView.setMaxWidth(dp(400 + DialogsActivity.MAIN_TABS_MARGIN * 2));
 
         tabs = new GlassTabView[5];
         tabs[INDEX_CHATS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
@@ -366,6 +366,21 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.addView(tabs[index]);
             tabsView.setViewVisible(view, true, false);
         }
+        // Xabarchi: the news feed takes the Contacts tab's place (contacts stay in the menu and the side swipe)
+        final GlassTabView newsTab = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.ARTICLE, R.string.Settings);
+        newsTab.setLabel("Yangiliklar");
+        newsTab.setOnClickListener(v -> presentFragment(new AbugramNewsActivity())); // the feed of followed channels' posts
+        tabsView.addTabToIgnoreClick(newsTab);
+        tabsView.addView(newsTab, tabsView.indexOfChild(tabs[INDEX_CONTACTS]));
+        tabsView.setViewVisible(newsTab, true, false);
+        tabsView.setViewVisible(tabs[INDEX_CONTACTS], false, false);
+        // Xabarchi: its own menu (subscription and settings) before the profile tab; it opens a screen, not a page
+        final GlassTabView xabarchiTab = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.GIFT, R.string.Settings);
+        xabarchiTab.setLabel("Xabarchi");
+        xabarchiTab.setOnClickListener(v -> presentFragment(new AbugramSettingsActivity()));
+        tabsView.addTabToIgnoreClick(xabarchiTab);
+        tabsView.addView(xabarchiTab, tabsView.indexOfChild(tabs[INDEX_PROFILE]));
+        tabsView.setViewVisible(xabarchiTab, true, false);
         checkUi_callTabVisible(getUserConfig().showCallsTab, false);
 
         selectTab(viewPager.getCurrentPosition(), false);
