@@ -41,6 +41,7 @@ public class AbugramProxy {
     private static final int BRIDGE_PORT = 19050;
     private static AbugramRelayBridge bridge;
     private static int bridgePort;
+    private static int xrayPort;
     private static final String PREFS = "abugram_proxy";
     private static final String KEY_MANAGED = "managed";
     private static final String KEY_INITIALIZED = "initialized";
@@ -137,7 +138,8 @@ public class AbugramProxy {
     // ---- self-healing: when the connection stays down, the app steps through other ways by itself and returns to the relay
     private static SharedConfig.ProxyInfo bridgeProxyInfo;
     private static final ArrayList<SharedConfig.ProxyInfo> fallbackProxies = new ArrayList<>();
-    private static String mode = "bridge"; // bridge | direct | mtproxy
+    private static String mode = "bridge"; // xray | bridge | direct | mtproxy
+    private static SharedConfig.ProxyInfo xrayProxyInfo;
     private static long badSince;
     private static long uploadHoldSince;
     private static int stage;
@@ -160,7 +162,9 @@ public class AbugramProxy {
             }
             long now = SystemClock.elapsedRealtime();
             SharedConfig.ProxyInfo bridgeInfo = bridgeProxyInfo;
-            boolean ours = bridgeInfo != null && (SharedConfig.currentProxy == bridgeInfo || !mode.equals("bridge"));
+            SharedConfig.ProxyInfo xrayInfo = xrayProxyInfo;
+            boolean ours = mode.equals("xray") ? (xrayInfo != null && SharedConfig.currentProxy == xrayInfo)
+                    : bridgeInfo != null && (SharedConfig.currentProxy == bridgeInfo || !mode.equals("bridge"));
             if (now - lastDirectoryRefresh > 6L * 3600 * 1000) {
                 lastDirectoryRefresh = now;
                 refreshDirectory();
@@ -173,17 +177,27 @@ public class AbugramProxy {
                 badSince = 0;
                 stage = 0;
                 boolean directByChoice = mode.equals("direct") && directFirstNow;
-                if (!directByChoice && !mode.equals("bridge") && now - lastProbe > 5 * 60 * 1000) {
+                if (!directByChoice && !mode.equals("xray") && now - lastProbe > 5 * 60 * 1000) {
                     lastProbe = now;
                     AbugramRelayBridge b = bridge;
-                    if (b != null && b.probe()) {
+                    if (xrayInfo != null && AbugramXray.probe()) {
+                        AndroidUtilities.runOnUIThread(() -> goXray());   // the in-app tunnel is back: it goes first
+                    } else if (!mode.equals("bridge") && b != null && b.probe()) {
                         AndroidUtilities.runOnUIThread(() -> goBridge());
                     }
                 }
             } else if (state != ConnectionsManager.ConnectionStateWaitingForNetwork) {
                 if (badSince == 0) badSince = now;
                 long bad = now - badSince;
-                if (directFirstNow && mode.equals("direct") && bad > 30000 && stage < 2) {
+                if (mode.equals("xray")) {
+                    if (bad > 20000 && stage < 1) {
+                        stage = 1;
+                        AbugramXray.restart();      // the tunnel process may have died: start it again
+                    } else if (bad > 45000 && stage < 2) {
+                        stage = 2;
+                        AndroidUtilities.runOnUIThread(() -> goBridge());   // then the relay, as before
+                    }
+                } else if (directFirstNow && mode.equals("direct") && bad > 30000 && stage < 2) {
                     // a direct connection does not work here after all: the relay from now on, and for a day on later starts
                     stage = 2;
                     directFirstNow = false;
@@ -202,9 +216,9 @@ public class AbugramProxy {
                     stage = 3;
                     AndroidUtilities.runOnUIThread(() -> goFallbackProxy());
                 } else if (bad > 160000) {
-                    badSince = now; // round again: the relay first
+                    badSince = now; // round again: the tunnel (if any), else the relay
                     stage = 0;
-                    AndroidUtilities.runOnUIThread(() -> goBridge());
+                    AndroidUtilities.runOnUIThread(() -> { if (xrayProxyInfo != null) goXray(); else goBridge(); });
                 }
             }
         } catch (Throwable e) {
@@ -253,6 +267,14 @@ public class AbugramProxy {
         select(info);
     }
 
+    private static void goXray() {
+        SharedConfig.ProxyInfo info = xrayProxyInfo;
+        if (info == null) return;
+        mode = "xray";
+        setAutoFallback(false);
+        select(info);
+    }
+
     private static void goDirect() {
         mode = "direct";
         setAutoFallback(true);
@@ -284,6 +306,9 @@ public class AbugramProxy {
         started = true;
         Utilities.globalQueue.postRunnable(() -> {
             try {
+                if (AbugramXray.available() && AbugramXray.start()) {
+                    xrayPort = AbugramXray.PORT;
+                }
                 bridge = new AbugramRelayBridge(RELAY, FileLog::d);
                 bridgePort = bridge.start(BRIDGE_PORT);
                 // the relay servers known from the last start, so a faster one is used from the first request
@@ -407,6 +432,12 @@ public class AbugramProxy {
             bridgeInfo = SharedConfig.addProxy(new SharedConfig.ProxyInfo(bridgeSettings));
             bridgeProxyInfo = bridgeInfo;
         }
+        if (xrayPort > 0) {
+            ProxySettings xs = ProxySettings.builder().setType(ProxySettings.Type.SOCKS5)
+                    .setAddress("127.0.0.1").setPort(xrayPort).setUser("").setPassword("").build();
+            newKeys.add(key(xs));
+            xrayProxyInfo = SharedConfig.addProxy(new SharedConfig.ProxyInfo(xs));
+        }
         ArrayList<SharedConfig.ProxyInfo> managed = new ArrayList<>();
         for (ProxySettings settings : servers) {
             managed.add(SharedConfig.addProxy(new SharedConfig.ProxyInfo(settings)));
@@ -432,7 +463,9 @@ public class AbugramProxy {
             SharedConfig.proxyRotationEnabled = false;
             SharedConfig.saveConfig();
             prefs.edit().putBoolean(KEY_INITIALIZED, true).apply();
-            if (directFirst()) {
+            if (xrayProxyInfo != null) {
+                goXray();      // the in-app tunnel first; relay, direct and MTProxy remain as fallbacks
+            } else if (directFirst()) {
                 // outside Russia Telegram answers directly: the relay is kept for when that stops working
                 goDirect();
             } else {

@@ -6,6 +6,7 @@ on:
     branches:
       - master
       - claude/telegram-app-creation-40awgy
+      - claude/xabarchi-vpn-beta
     paths-ignore:
       - '**.md'
 
@@ -52,6 +53,16 @@ jobs:
           key: abugram-gradle-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: abugram-gradle-
 
+      - name: Add in-app tunnel (Xray)
+        env:
+          XRAY_VLESS: ${{ secrets.XABARCHI_VLESS }}
+        run: |
+          mkdir -p TMessagesProj/src/main/jniLibs/arm64-v8a
+          curl -fsSL https://github.com/XTLS/Xray-core/releases/latest/download/Xray-android-arm64-v8a.zip -o xray.zip
+          unzip -p xray.zip xray > TMessagesProj/src/main/jniLibs/arm64-v8a/libxray.so
+          ls -l TMessagesProj/src/main/jniLibs/arm64-v8a/
+          if [ -n "$XRAY_VLESS" ]; then printf '%s' "$XRAY_VLESS" > TMessagesProj/src/main/assets/abugram_xray.txt; echo "server link added"; else echo "no server link: tunnel stays off"; fi
+
       - name: Build APK
         run: |
           echo "${{ github.run_number }}" > TMessagesProj/src/main/assets/abugram_build.txt
@@ -73,8 +84,10 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: abugram-android-${{ github.run_number }}
-          name: Xabarchi for Android ${{ env.APP_VERSION }} (${{ github.run_number }})
+          tag_name: ${{ github.ref_name == 'claude/xabarchi-vpn-beta' && 'abugram-beta-' || 'abugram-android-' }}${{ github.run_number }}
+          name: Xabarchi for Android ${{ env.APP_VERSION }} (${{ github.run_number }})${{ github.ref_name == 'claude/xabarchi-vpn-beta' && ' BETA' || '' }}
+          prerelease: ${{ github.ref_name == 'claude/xabarchi-vpn-beta' }}
+          make_latest: ${{ github.ref_name != 'claude/xabarchi-vpn-beta' }}
           body: |
             Xabarchi for Android ${{ env.APP_VERSION }}. Install Xabarchi.apk directly; it works next to the official Telegram app.
             Built-in proxies with automatic rotation, so it connects without a VPN where Telegram is blocked.
