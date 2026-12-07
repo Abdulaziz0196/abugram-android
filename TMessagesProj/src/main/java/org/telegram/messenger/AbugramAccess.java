@@ -107,6 +107,17 @@ public class AbugramAccess {
      * app in minutes, not at the next start); also when the app comes back to the screen. Nothing runs in the background.
      */
     public static void onAppResume() {
+        // the app is opened: count the account for today (sent once a day and per version, so this is cheap)
+        final long helloUid = currentUid;
+        if (helloUid != 0) {
+            Utilities.globalQueue.postRunnable(() -> {
+                try {
+                    hello(helloUid);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            });
+        }
         if (currentUid != 0 && System.currentTimeMillis() - lastAccessAt > 60_000L) {
             refreshSoon();
         }
